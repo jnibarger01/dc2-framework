@@ -1,11 +1,14 @@
 // Wires the registry to the MCP protocol. All tool calls go through invoke(), which is the
 // only place that applies: argument validation -> audit intent -> handler -> audit result.
+import fs from 'node:fs';
+import { Policy } from './policy.mjs';
+import { config as frameworkConfig } from '../framework/state.mjs';
 import { randomUUID } from 'node:crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 export const SERVER_NAME = 'desktop-commander-v2';
-export const SERVER_VERSION = '0.2.0-alpha.2';
+export const SERVER_VERSION = '0.3.0-alpha.1';
 
 function errorResult(code, message) {
   return { isError: true, content: [{ type: 'text', text: `[${code}] ${message}` }] };
@@ -37,7 +40,14 @@ export async function invoke({ registry, audit, ctx }, name, rawArgs) {
   const started = performance.now();
   let out;
   try {
-    out = await tool.handler(parsed.data, ctx);
+    let callCtx=ctx;
+    if(ctx.framework){
+      const current=frameworkConfig();
+      // A running client can only lose roots, never acquire newly granted ones.
+      const allowed=ctx.policy.roots.filter(r=>current.roots.includes(r)&&(()=>{try{return fs.realpathSync.native(r)===r;}catch{return false;}})());
+      callCtx={...ctx,config:{...ctx.config,allowedRoots:allowed},policy:new Policy(allowed,{base:ctx.policy.base,protect:ctx.config.protectedPaths})};
+    }
+    out = await tool.handler(parsed.data, callCtx);
   } catch (err) {
     const code = typeof err.code === 'string' ? err.code : 'TOOL_ERROR';
     try {

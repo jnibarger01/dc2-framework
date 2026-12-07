@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-alpha.1
+- Linux sandbox, isolated workers and durable jobs.
+- OAuth/PKCE and owner-approved pairing.
+- Interactive dashboard and live revocation.
+- Signed catalogs and installer upgrades/rollback.
+- Cross-platform checks and signed provenance workflow.
+
 ## 0.2.0-alpha.2
 - Migrate MCP schemas to native Zod 4 conversion and pin the patched dependency.
 - Separate draft proposals from installed extensions with bounded storage, expiry and owner-only management.

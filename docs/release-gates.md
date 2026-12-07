@@ -1,18 +1,18 @@
-# Production release gates
+# Production release gates — 0.3.0-alpha.1
 
-Current version: 0.2.0-alpha.2. Do not advertise as production-ready until these gates pass.
-
-| Gate | State |
+| Requirement | State |
 |---|---|
-| CLI lifecycle, declarative extension and credential unit tests | Executed on Linux |
-| Full inherited MCP/kernel regression suite | Passed locally; alpha.2 CI pending |
-| HTTP MCP client interoperability, revocation, body/concurrency limits | Authenticated discovery, reads and revocation passed locally; broader interoperability and limits testing pending |
-| Linux/macOS/Windows clean installer testing | Alpha.1 portable CLI/installer CI passed on all three OSes; alpha.2 CI pending, clean-machine certification pending |
-| Native Windows process management, robust supervisor, process identity and containment | Not implemented |
-| OS-level filesystem/command/plugin isolation | Not implemented |
-| OAuth 2.1 discovery, PKCE, owner device enrollment, managed relay | Not implemented |
-| Command Center read-only UI | Implemented; interactive permissions UI pending |
-| Signed release, checksums, SBOM, automated updates and rollback | Not implemented |
-| Independent security review and external beta | Pending |
+| Alpha.2 CI | Passed on Linux, macOS and Windows; merged at f7fb007 |
+| License | Apache-2.0 declared; owner rights confirmation pending |
+| OS isolation | Linux Bubblewrap tested; macOS/Windows adapters and broader security review pending |
+| Workers | Linux isolated JSON workers tested; broader SDK/platform support pending |
+| Supervision | Linux durable bounded jobs tested; PTY, reboot recovery and non-Linux supervision pending |
+| OAuth/PKCE | Local flow and revocation tested; native clients and TLS interoperability pending |
+| Pairing | Owner-approved client pairing tested; automatic remote device relay/enrollment pending |
+| Upgrades and rollback | Linux tested; hosted macOS/Windows verification pending |
+| Dashboard | Owner sign-in, CSRF and management tested |
+| Distribution | Provenance workflow and local SBOM generation implemented; hosted attestation pending |
+| Registry | Signed catalog client tested; public hosted community service and publisher lifecycle pending |
+| Stable | Independent security review and platform certification pending |
 
-Prioritize dependency installation and full regression tests, then isolate execution, add cross-platform process adapters, implement OAuth and device pairing, and validate clean installation before signing a stable release. Do not publish credentials or reuse personal DC2 services.
+Do not advertise this preview as certified production-ready.

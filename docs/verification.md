@@ -8,7 +8,7 @@ Local environment: CachyOS Linux x86-64, Node 26.14.0, npm 12.2.2. Isolated work
 | Complete local test suite | 169 passed, 0 failures, 0 skipped |
 | Linux namespace probe | Passed, required explicitly |
 | Shell isolation | Workspace write, outside-file denial, distinct network namespace and timeout passed |
-| Executable worker | JSON input/output and owner enable/disable passed |
+| Executable worker | JSON input/output, exact host Node version and owner enable/disable passed |
 | Supervised jobs | Durable completion and cancellation passed |
 | OAuth | Discovery, registration allowlist, owner approval, PKCE, resource binding, replay denial and revocation passed |
 | Dashboard | Owner login, CSRF, origin checks and extension action passed |

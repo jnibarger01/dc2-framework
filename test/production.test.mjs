@@ -34,9 +34,9 @@ test('isolated executable worker receives JSON but no host workspace',async t=>{
  const {sandboxAvailable,runWorker}=await import('../src/framework/sandbox.mjs');
  if(process.platform!=='linux'||!sandboxAvailable()){if(process.env.DC2_REQUIRE_SANDBOX==='1')assert.fail('Required Bubblewrap sandbox unavailable');t.skip('Bubblewrap unavailable');return;}
  const script=path.join(dir,'worker.mjs');
- fs.writeFileSync(script,"let s='';for await(const c of process.stdin)s+=c;console.log(JSON.stringify({input:JSON.parse(s),host:process.getBuiltinModule('fs').existsSync('/home')}));");
+ fs.writeFileSync(script,"let s='';for await(const c of process.stdin)s+=c;console.log(JSON.stringify({input:JSON.parse(s),host:process.getBuiltinModule('fs').existsSync('/home'),version:process.version}));");
  const out=await runWorker(script,{hello:'world'});
- assert.deepEqual(out,{input:{hello:'world'},host:false});
+ assert.deepEqual(out,{input:{hello:'world'},host:false,version:process.version});
 });
 test('owner worker installation is disabled until enabled and runs in isolated mode',async t=>{
  const {run,dir}=fixture(t);const {sandboxAvailable}=await import('../src/framework/sandbox.mjs');

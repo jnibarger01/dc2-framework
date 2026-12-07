@@ -55,7 +55,7 @@ export async function runWorker(script,input,{timeout=30000,signal}={}){
  const p=fs.realpathSync(script);
  if(!fs.statSync(p).isFile()||fs.statSync(p).size>256*1024)throw Error('Invalid worker');
  const data=JSON.stringify(input??null);if(Buffer.byteLength(data)>64*1024)throw Error('Worker input too large');
- const r=await execute(['--ro-bind',p,'/worker.mjs','--chdir','/tmp','--','/usr/bin/node','/worker.mjs'],{input:data,timeout,signal});
+ const r=await execute(['--ro-bind',p,'/worker.mjs','--ro-bind',fs.realpathSync(process.execPath),'/dc2-node','--chdir','/tmp','--','/dc2-node','/worker.mjs'],{input:data,timeout,signal});
  if(r.exitCode!==0||r.timedOut||r.cancelled||r.truncated)throw Error('Isolated worker failed: '+(r.timedOut?'timeout':r.cancelled?'cancelled':'nonzero exit or output limit'));
  return JSON.parse(r.stdout);
 }

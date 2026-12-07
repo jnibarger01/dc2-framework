@@ -1,20 +1,23 @@
-# Verification record — 0.2.0-alpha.2
+# Verification record — 0.3.0-alpha.1
 
-Local verification: CachyOS Linux x86-64, Node.js 26.14.0, npm 12.2.2, isolated worktree based on bfdffb9. The original checkout and deployed installations were not changed.
+Local environment: CachyOS Linux x86-64, Node 26.14.0, npm 12.2.2. Isolated worktree based on merged alpha.2 commit f7fb007.
 
 | Check | Result |
 |---|---|
-| Baseline after Zod 4 upgrade | Five schema discovery regressions reproduced |
-| Draft review regressions | Namespace collision, draft quota and opt-in failures reproduced before fix |
-| Trusted shell regression | Ordinary client inherited owner shell opt-in before fix |
-| Full regression suite (alpha.2) | 159 passed, 0 failed, 0 skipped |
-| npm audit | 0 reported vulnerabilities |
-| npm pack --dry-run | Passed |
-| Linux POSIX installer | Clean isolated install, version, doctor, setup and connect passed |
-| Secret scanning | Gitleaks history scan with one exact synthetic test-fixture fingerprint excluded; no remaining findings |
-| Alpha.1 GitHub Actions | Linux kernel audit failed; portable CLI/installer jobs passed on Linux, macOS and Windows |
-| Alpha.2 GitHub Actions | Pending hosted CI for this change |
-| HTTP MCP | Local authentication, discovery, read and revocation regression passed |
-| OAuth, device pairing, OS-level containment | Not implemented or certified |
+| Alpha.2 hosted CI | Linux, macOS, Windows and secret scans passed |
+| Complete local test suite | 169 passed, 0 failures, 0 skipped |
+| Linux namespace probe | Passed, required explicitly |
+| Shell isolation | Workspace write, outside-file denial, distinct network namespace and timeout passed |
+| Executable worker | JSON input/output, exact host Node version and owner enable/disable passed |
+| Supervised jobs | Durable completion and cancellation passed |
+| OAuth | Discovery, registration allowlist, owner approval, PKCE, resource binding, replay denial and revocation passed |
+| Dashboard | Owner login, CSRF, origin checks and extension action passed |
+| Workspace/extension revocation | Existing MCP instance refused subsequent calls |
+| Signed catalog | Valid signature accepted, modified content refused |
+| Installer | Isolated install, upgrade, rollback and unrelated launcher protection passed |
+| Dependency audit | Zero reported vulnerabilities |
+| SBOM | CycloneDX generated; 92 installed components |
+| Hosted candidate CI and signed distribution | Pending |
+| External security review and licensing rights | Pending |
 
-Draft approval installs a disabled extension; enabling remains separate. Trusted shell remains unsandboxed and is not a substitute for OS isolation. Cross-platform production certification, external security review and signed updates remain release gates.
+No personal DC2 checkout, service, state or installed framework launcher was modified.

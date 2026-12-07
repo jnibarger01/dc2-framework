@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+const entry=path.resolve('installers/manage.mjs');
+test('installer refuses collisions and upgrades atomically with reversible previous release',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dc2-install-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const prefix=path.join(dir,'prefix'),bin=path.join(dir,'bin');fs.mkdirSync(bin);
+ const env={...process.env,DC2_INSTALL_PREFIX:prefix,DC2_BIN_DIR:bin,DC2_HOME:path.join(dir,'state')};
+ const launch=path.join(bin,process.platform==='win32'?'dc2.cmd':'dc2');
+ const run=(...args)=>spawnSync(process.execPath,[entry,...args],{env,encoding:'utf8',timeout:60000});
+ fs.writeFileSync(launch,'unrelated launcher');assert.notEqual(run('--upgrade').status,0);assert.equal(fs.readFileSync(launch,'utf8'),'unrelated launcher');fs.unlinkSync(launch);
+ const first=run();assert.equal(first.status,0,first.stderr);
+ const inspect=()=>process.platform==='win32'?fs.readFileSync(launch,'utf8'):fs.readlinkSync(launch);
+ const a=inspect();assert.notEqual(run().status,0);assert.equal(inspect(),a);
+ const next=run('--upgrade');assert.equal(next.status,0,next.stderr);const b=inspect();assert.notEqual(a,b);
+ const rollback=run('--rollback');assert.equal(rollback.status,0,rollback.stderr);assert.equal(inspect(),a);
+ assert.equal(run('--rollback').status,0);assert.equal(inspect(),b);
+ assert.equal(fs.existsSync(env.DC2_HOME),false);
+});

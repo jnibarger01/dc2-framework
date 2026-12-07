@@ -27,7 +27,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node --test test/framework.test.mjs
+      - run: node --test test/framework.test.mjs test/production.test.mjs test/oauth.test.mjs test/installer.test.mjs
       - run: node src/cli.mjs doctor
       - if: runner.os != 'Windows'
         shell: bash
@@ -44,6 +44,17 @@ jobs:
           .\installers\install.ps1
           & "$env:DC2_BIN_DIR\dc2.cmd" doctor
 
+  sandbox-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: npm ci --ignore-scripts
+      - run: DC2_REQUIRE_SANDBOX=1 node --test test/production.test.mjs
   secret-scan:
     runs-on: ubuntu-latest
     steps:

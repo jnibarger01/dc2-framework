@@ -5,3 +5,4 @@ node_modules/
 .env.*
 .dc2-framework/
 coverage/
+dist/

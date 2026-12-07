@@ -1,0 +1,40 @@
+name: Signed distribution candidate
+on:
+  push:
+    branches: [main, feat/production-runtime]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Build source archives and SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          version="$(node -p 'require("./package.json").version')"
+          git archive --format=tar --prefix=dc2-framework/ HEAD | gzip -n > "dist/dc2-framework-$version.tar.gz"
+          git archive --format=zip --prefix=dc2-framework/ -o "dist/dc2-framework-$version.zip" HEAD
+          npm sbom --sbom-format cyclonedx > dist/sbom.cdx.json
+          (cd dist && sha256sum *.tar.gz *.zip sbom.cdx.json > SHA256SUMS)
+      - uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: dc2-framework-distribution
+          path: dist/
+          if-no-files-found: error

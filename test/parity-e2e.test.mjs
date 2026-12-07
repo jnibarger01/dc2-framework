@@ -76,7 +76,7 @@ after(async () => {
 test('A1 initialize reports the v2 server identity', () => {
   const info = client.getServerVersion();
   assert.equal(info.name, 'desktop-commander-v2');
-  assert.equal(info.version, '0.2.0-alpha.2');
+  assert.equal(info.version, '0.3.0-alpha.1');
 });
 
 test('A2 advertises the tools capability', () => {

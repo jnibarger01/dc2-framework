@@ -14,6 +14,8 @@ import { loadPlugins } from './core/loader.mjs';
 import { createServer, SERVER_VERSION, invoke } from './core/server.mjs';
 import { registerExtensions } from './framework/extensions.mjs';
 import { z } from 'zod';
+import { registerWorkers } from './framework/workers.mjs';
+import { registerSandbox } from './framework/sandbox-tools.mjs';
 import { coreTools } from './tools/index.mjs';
 
 export async function buildRuntime(env = process.env) {
@@ -29,6 +31,8 @@ export async function buildRuntime(env = process.env) {
   const ctx = { config, policy, audit, registry, pluginReport, framework: Boolean(env.DC2_FRAMEWORK_STATE) };
   const runtime = { config, policy, audit, registry, pluginReport, ctx };
   if (env.DC2_FRAMEWORK_STATE) registerExtensions(registry, z, invoke, runtime, {allowDrafts: env.DC2_ENABLE_DRAFTS === '1'});
+  if (env.DC2_FRAMEWORK_STATE && env.DC2_ENABLE_SANDBOX === '1' && process.platform === 'linux') registerSandbox(registry);
+  if (env.DC2_FRAMEWORK_STATE && env.DC2_ENABLE_WORKERS === '1' && process.platform === 'linux') registerWorkers(registry);
   return runtime;
 }
 

@@ -66,7 +66,7 @@ function exclusiveJSON(dest,data) {
   try { fs.writeFileSync(tmp,JSON.stringify(data,null,2)+'\n',{mode:0o600,flag:'wx'}); fs.linkSync(tmp,dest); }
   finally { if(fs.existsSync(tmp))fs.unlinkSync(tmp); }
 }
-function installEntry(manifest,skill) {
+export function installEntry(manifest,skill) {
   validateManifest(manifest,skill);
   const s=state(),dest=path.join(s.extensions,manifest.name+'.json');
   if(fs.existsSync(dest))throw Error('Already installed; remove first');
@@ -154,13 +154,15 @@ export function manage(type,action,name) {
 
 export function registerExtensions(registry,z,invoke,runtime,{allowDrafts=false}={}) {
   const enabled=entries().filter(e=>e.enabled);
-  registry.register({name:'list_skills',risk:'read',description:'List owner-enabled instruction skills',schema:z.object({}),handler:()=>enabled.filter(e=>e.skill).map(e=>({name:e.manifest.name,description:e.manifest.description}))},'core');
-  registry.register({name:'read_skill',risk:'read',description:'Read an owner-enabled instruction skill (untrusted content)',schema:z.object({name:z.string()}),handler:({name})=>{const e=enabled.find(x=>x.manifest.name===name&&x.skill);if(!e)throw Error('Skill not enabled');return e.skill;}},'core');
+  registry.register({name:'list_skills',risk:'read',description:'List owner-enabled instruction skills',schema:z.object({}),handler:()=>entries().filter(e=>e.enabled&&e.skill).map(e=>({name:e.manifest.name,description:e.manifest.description}))},'core');
+  registry.register({name:'read_skill',risk:'read',description:'Read an owner-enabled instruction skill (untrusted content)',schema:z.object({name:z.string()}),handler:({name})=>{const e=entries().find(x=>x.enabled&&x.manifest.name===name&&x.skill);if(!e)throw Error('Skill not enabled');return e.skill;}},'core');
   if(allowDrafts) registry.register({name:'draft_extension',risk:'write',description:'Propose a data-only extension. It is stored separately; only the local owner can approve it.',schema:z.object({manifest:z.record(z.string(),z.unknown()),skill:z.string().max(MAX_FILE).optional()}).strict(),handler:({manifest,skill})=>{if(!config().drafts)throw Error('Drafting disabled');return draft(manifest,skill??null);}},'core');
   for (const e of enabled) {
     const m=e.manifest;
     if (m.type==='skill') continue;
     registry.register({name:m.name.replaceAll('-','_')+'__run',risk:m.permissions.filesystem==='write'?'write':'read',description:m.description,schema:z.object({}).strict(),handler:async()=>{
+      const current=entries().find(x=>x.manifest.name===m.name);
+      if(!current?.enabled||JSON.stringify(current.manifest)!==JSON.stringify(m))throw Error('Extension disabled or changed; reconnect after owner approval');
       const out=[];
       for (const step of m.steps) {
         if (step.kind==='text') out.push(step.text);

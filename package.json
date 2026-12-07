@@ -1,6 +1,6 @@
 {
   "name": "dc2-framework",
-  "version": "0.2.0-alpha.1",
+  "version": "0.2.0-alpha.2",
   "description": "Owner-controlled, extensible MCP execution framework",
   "type": "module",
   "main": "src/index.mjs",
@@ -18,8 +18,7 @@
   "private": false,
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "zod": "^3.25.76",
-    "zod-to-json-schema": "^3.25.2"
+    "zod": "4.6.7"
   },
   "files": [
     "src",

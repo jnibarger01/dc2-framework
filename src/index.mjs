@@ -26,9 +26,9 @@ export async function buildRuntime(env = process.env) {
   for (const tool of coreTools({ config, version: SERVER_VERSION })) registry.register(tool, 'core');
   const pluginReport = env.DC2_FRAMEWORK_STATE ? [] : await loadPlugins({ dir: config.pluginDir, registry });
 
-  const ctx = { config, policy, audit, registry, pluginReport };
+  const ctx = { config, policy, audit, registry, pluginReport, framework: Boolean(env.DC2_FRAMEWORK_STATE) };
   const runtime = { config, policy, audit, registry, pluginReport, ctx };
-  if (env.DC2_FRAMEWORK_STATE) registerExtensions(registry, z, invoke, runtime);
+  if (env.DC2_FRAMEWORK_STATE) registerExtensions(registry, z, invoke, runtime, {allowDrafts: env.DC2_ENABLE_DRAFTS === '1'});
   return runtime;
 }
 

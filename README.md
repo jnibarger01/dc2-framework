@@ -2,7 +2,7 @@
 
 Connect an AI client to your own computer. DC2 is a small, owner-controlled MCP execution framework. It ships without third-party integrations, model providers, swarm runtimes or installed skills.
 
-**Release status: 0.2.0-alpha.1 — development preview, not security-certified or public-internet production-ready.** Linux is the original target. macOS and Windows installation/CLI support are preliminary; Windows shell execution is disabled. Node.js 22+ and npm are required. No installer grants access automatically.
+**Release status: 0.2.0-alpha.2 — development preview, not security-certified or public-internet production-ready.** Linux is the original target. macOS and Windows installation/CLI support are preliminary; Windows shell execution is disabled. Node.js 22+ and npm are required. No installer grants access automatically.
 
 ## Install from a reviewed source archive
 
@@ -32,7 +32,7 @@ For development: `npm ci --ignore-scripts`, `npm test`, `node src/cli.mjs --help
 
 ## Connect locally
 
-`dc2 connect` prints a local MCP stdio client configuration (absolute Node and CLI paths). Paste the configuration into a compatible client's MCP settings. Clients differ in their configuration format. `dc2 serve` starts the protocol, not a background daemon. No shell or filesystem access is granted by default; `dc2 setup --workspace /absolute/project` adds an explicit workspace. `dc2 setup --remove-workspace /absolute/project` or `dc2 setup --clear-workspaces` removes grants. The local CLI runs in the owner's account. `dc2 setup --enable-shell` is an explicit **trusted, unrestricted user-level shell** opt-in on Unix; directory allowlists and denylists cannot sandbox arbitrary shell commands. Do not enable shell for untrusted clients. `dc2 setup --disable-shell` disables it at the next server start. Restart local MCP after configuration or extension changes.
+`dc2 connect` prints a local MCP stdio client configuration (absolute Node and CLI paths). Paste the configuration into a compatible client's MCP settings. Clients differ in their configuration format. `dc2 serve` starts the protocol, not a background daemon. No shell or filesystem access is granted by default; `dc2 setup --workspace /absolute/project` adds an explicit workspace. `dc2 setup --remove-workspace /absolute/project` or `dc2 setup --clear-workspaces` removes grants. The local CLI runs in the owner's account. `dc2 setup --enable-shell` is an explicit **trusted, unrestricted user-level shell** opt-in on Unix; directory allowlists and denylists cannot sandbox arbitrary shell commands. A client must also explicitly launch with `dc2 serve --trusted-shell` (generate its configuration with `dc2 connect --trusted-shell`). Ordinary clients never inherit this privilege. Do not enable shell for untrusted clients. `dc2 setup --disable-shell` blocks subsequent shell calls; restart clients to refresh discovery. Restart local MCP after configuration or extension changes.
 
 ## Extend
 
@@ -48,7 +48,7 @@ dc2 plugin enable hello-world
 dc2 plugin list
 ```
 
-Tools, workflows and plugins share a versioned declarative manifest. They can return text or call approved filesystem tools with fixed arguments, in order. A skill is Markdown instruction data. A locally connected AI can use `draft_extension` to propose an inert extension; inspect it with `dc2 skill show NAME` (or the corresponding type), then approve it from the owner CLI. Installed extensions are disabled until the owner enables them. `test` is static validation, not an isolated execution test; no executable JavaScript is accepted by the framework CLI. The inherited JavaScript plugin API is available only by directly running the legacy kernel (`src/index.mjs`), a trusted-code-only compatibility interface, not the supported public framework. See [extension SDK](docs/extensions.md). No external plugin registry or dependencies are installed.
+Tools, workflows and plugins share a versioned declarative manifest. They can return text or call approved filesystem tools with fixed arguments, in order. A skill is Markdown instruction data. To allow a particular trusted local client to propose extensions, run `dc2 setup --enable-drafts` and configure that client with `dc2 connect --allow-drafts`. Drafts have unique IDs, are stored separately, expire after 24 hours and occupy a bounded queue of 32 slots. Use `dc2 draft list`, `dc2 draft show ID`, `dc2 draft approve ID` (installs disabled), `dc2 draft reject ID` or `dc2 draft prune` (removes expired drafts). Enable an installed extension separately. `dc2 setup --disable-drafts` blocks subsequent proposals. Installed extensions are disabled until the owner enables them. `test` is static validation, not an isolated execution test; no executable JavaScript is accepted by the framework CLI. The inherited JavaScript plugin API is available only by directly running the legacy kernel (`src/index.mjs`), a trusted-code-only compatibility interface, not the supported public framework. See [extension SDK](docs/extensions.md). No external plugin registry or dependencies are installed.
 
 ## Remote MCP (experimental, self-hosted)
 

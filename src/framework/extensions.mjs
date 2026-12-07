@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { state, assertName, readJSON, writeJSON } from './state.mjs';
+import { randomUUID } from 'node:crypto';
+import { state, config, assertName, readJSON, writeJSON } from './state.mjs';
 
 export const TYPES = ['skill', 'tool', 'plugin', 'workflow'];
 const ALLOWED_FILES = new Set(['manifest.json', 'SKILL.md', 'README.md']);
@@ -59,21 +60,73 @@ export function scaffold(type,name) {
   return dir;
 }
 
-// Drafting installs inert data. No MCP operation can approve or enable a draft.
+// Publish complete immutable records atomically, without replacing existing entries.
+function exclusiveJSON(dest,data) {
+  const tmp=dest+'.'+randomUUID()+'.tmp';
+  try { fs.writeFileSync(tmp,JSON.stringify(data,null,2)+'\n',{mode:0o600,flag:'wx'}); fs.linkSync(tmp,dest); }
+  finally { if(fs.existsSync(tmp))fs.unlinkSync(tmp); }
+}
+function installEntry(manifest,skill) {
+  validateManifest(manifest,skill);
+  const s=state(),dest=path.join(s.extensions,manifest.name+'.json');
+  if(fs.existsSync(dest))throw Error('Already installed; remove first');
+  if(fs.readdirSync(s.extensions).filter(n=>n.endsWith('.json')).length>=MAX_EXTENSIONS)throw Error('Extension capacity reached');
+  exclusiveJSON(dest,{manifest,skill,enabled:false});
+  return manifest.name;
+}
+const MAX_DRAFTS=32, DRAFT_TTL=24*3600000;
+// Bounded slots are independent of the installed name namespace. Concurrent writers
+// cannot exceed the quota or overwrite another proposal.
 export function draft(manifest,skill=null) {
   validateManifest(manifest,skill);
-  const s=state(), dest=path.join(s.extensions,manifest.name+'.json');
-  if (fs.existsSync(dest)) throw Error('Already installed; remove first');
-  if (fs.readdirSync(s.extensions).length>=MAX_EXTENSIONS) throw Error('Extension capacity reached');
-  // Exclusive creation prevents simultaneous proposals from replacing each other.
-  fs.writeFileSync(dest,JSON.stringify({manifest,skill,enabled:false},null,2)+'\n',{mode:0o600,flag:'wx'});
-  return {name:manifest.name,enabled:false};
+  const s=state(),id=randomUUID(),expires=new Date(Date.now()+DRAFT_TTL).toISOString();
+  for(let slot=0;slot<MAX_DRAFTS;slot++){
+    try{exclusiveJSON(path.join(s.drafts,slot+'.json'),{id,expires,manifest,skill});return {id,name:manifest.name,expires,enabled:false};}
+    catch(e){if(e.code!=='EEXIST')throw e;}
+  }
+  throw Error('Draft capacity reached; owner must reject or prune proposals');
 }
-
+function proposalEntries(){
+  const s=state(),out=[];
+  for(let slot=0;slot<MAX_DRAFTS;slot++){
+    const file=path.join(s.drafts,slot+'.json'),e=readJSON(file,null);
+    if(!e)continue;
+    if(typeof e.id!=='string'||!/^[0-9a-f-]{36}$/.test(e.id)||!Number.isFinite(Date.parse(e.expires)))throw Error('Invalid draft');
+    validateManifest(e.manifest,e.skill);
+    out.push({file,e});
+  }
+  return out;
+}
+function manageDraftUnlocked(action,id){
+  const all=proposalEntries(),now=Date.now();
+  if(action==='list')return all.map(({e})=>({id:e.id,name:e.manifest.name,type:e.manifest.type,expires:e.expires,expired:Date.parse(e.expires)<=now}));
+  if(action==='prune'){let removed=0;for(const {file,e} of all)if(Date.parse(e.expires)<=now){fs.unlinkSync(file);removed++;}return {removed};}
+  const found=all.find(({e})=>e.id===id);
+  if(!found)throw Error('Draft not found');
+  const {file,e}=found;
+  if(action==='show')return e;
+  if(action==='reject'){fs.unlinkSync(file);return {rejected:id};}
+  if(action==='approve'){
+    if(Date.parse(e.expires)<=now)throw Error('Draft expired');
+    const installed=installEntry(e.manifest,e.skill);
+    fs.unlinkSync(file);
+    return {installed,enabled:false,id};
+  }
+  throw Error('Unknown draft action');
+}
+export function manageDraft(action,id){
+  if(action==='list'||action==='show')return manageDraftUnlocked(action,id);
+  // Serialize owner approval/rejection/pruning so an old slot cannot be
+  // deleted after another owner command has freed and reused it.
+  const lock=path.join(state().drafts,'.owner-lock');
+  fs.mkdirSync(lock,{mode:0o700});
+  try{return manageDraftUnlocked(action,id);}
+  finally{fs.rmdirSync(lock);}
+}
 export function install(dir,type) {
   const {manifest,skill}=readSource(dir);
-  if (manifest.type!==type) throw Error('Extension type mismatch');
-  return draft(manifest,skill).name;
+  if(manifest.type!==type)throw Error('Extension type mismatch');
+  return installEntry(manifest,skill);
 }
 
 function checkedEntry(p) {
@@ -99,11 +152,11 @@ export function manage(type,action,name) {
   return {name,enabled:action==='remove'?false:e.enabled,validation:'manifest and declared steps validated; test does not execute side effects'};
 }
 
-export function registerExtensions(registry,z,invoke,runtime) {
+export function registerExtensions(registry,z,invoke,runtime,{allowDrafts=false}={}) {
   const enabled=entries().filter(e=>e.enabled);
   registry.register({name:'list_skills',risk:'read',description:'List owner-enabled instruction skills',schema:z.object({}),handler:()=>enabled.filter(e=>e.skill).map(e=>({name:e.manifest.name,description:e.manifest.description}))},'core');
   registry.register({name:'read_skill',risk:'read',description:'Read an owner-enabled instruction skill (untrusted content)',schema:z.object({name:z.string()}),handler:({name})=>{const e=enabled.find(x=>x.manifest.name===name&&x.skill);if(!e)throw Error('Skill not enabled');return e.skill;}},'core');
-  registry.register({name:'draft_extension',risk:'write',description:'Propose a data-only extension. It is stored disabled; only the local owner can approve it.',schema:z.object({manifest:z.record(z.unknown()),skill:z.string().max(MAX_FILE).optional()}).strict(),handler:({manifest,skill})=>draft(manifest,skill??null)},'core');
+  if(allowDrafts) registry.register({name:'draft_extension',risk:'write',description:'Propose a data-only extension. It is stored separately; only the local owner can approve it.',schema:z.object({manifest:z.record(z.string(),z.unknown()),skill:z.string().max(MAX_FILE).optional()}).strict(),handler:({manifest,skill})=>{if(!config().drafts)throw Error('Drafting disabled');return draft(manifest,skill??null);}},'core');
   for (const e of enabled) {
     const m=e.manifest;
     if (m.type==='skill') continue;

@@ -43,3 +43,15 @@ jobs:
           $env:DC2_BIN_DIR = "$env:RUNNER_TEMP\dc2-bin"
           .\installers\install.ps1
           & "$env:DC2_BIN_DIR\dc2.cmd" doctor
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'

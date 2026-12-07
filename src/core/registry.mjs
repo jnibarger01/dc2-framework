@@ -2,7 +2,6 @@
 //   { name, description, risk: 'read'|'write'|'exec', schema: z.object({...}), handler(args, ctx) }
 // Core tools and plugin tools go through the same validation, so a plugin cannot register
 // anything a core tool could not.
-import { zodToJsonSchema } from 'zod-to-json-schema';
 import { z } from 'zod';
 
 // A tool name is one or two segments joined by "__". Each segment is lowercase words joined by
@@ -72,7 +71,7 @@ export class ToolRegistry {
   /** Shape expected by MCP tools/list. */
   toMcpTools() {
     return this.list().map((t) => {
-      const inputSchema = zodToJsonSchema(t.schema, { $refStrategy: 'none' });
+      const inputSchema = z.toJSONSchema(t.schema, { target: 'draft-7', io: 'input' });
       delete inputSchema.$schema;
       return {
         name: t.name,

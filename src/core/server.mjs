@@ -5,7 +5,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 export const SERVER_NAME = 'desktop-commander-v2';
-export const SERVER_VERSION = '0.2.0-alpha.1';
+export const SERVER_VERSION = '0.2.0-alpha.2';
 
 function errorResult(code, message) {
   return { isError: true, content: [{ type: 'text', text: `[${code}] ${message}` }] };

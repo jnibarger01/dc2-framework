@@ -1,0 +1,1 @@
+{"name":"hello-world","type":"plugin","version":"1.0.0","apiVersion":1,"description":"Return a simple greeting","platforms":["linux","darwin","win32"],"permissions":{"filesystem":"none","shell":false,"network":false,"desktop":false},"steps":[{"kind":"text","text":"Hello from DC2"}]}

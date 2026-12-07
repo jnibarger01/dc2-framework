@@ -1,0 +1,34 @@
+{
+  "name": "dc2-framework",
+  "version": "0.2.0-alpha.1",
+  "description": "Owner-controlled, extensible MCP execution framework",
+  "type": "module",
+  "main": "src/index.mjs",
+  "bin": {
+    "dc2": "src/cli.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "start": "node src/cli.mjs serve"
+  },
+  "license": "Apache-2.0",
+  "private": false,
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76",
+    "zod-to-json-schema": "^3.25.2"
+  },
+  "files": [
+    "src",
+    "docs",
+    "examples",
+    "installers",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ]
+}

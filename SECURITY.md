@@ -1,0 +1,12 @@
+# Security policy
+
+This is a development preview. Do not expose it to the public internet or grant untrusted clients broad filesystem or shell access. No security audit or cross-platform certification has been completed. Report vulnerabilities privately to the repository owner (configure GitHub private vulnerability reporting before release). Do not publish tokens or exploit details in issues.
+
+## Trust boundaries
+
+- Local stdio clients run under the owner's OS account. Default is no workspace roots and no shell. A locally enabled shell has the owner's OS privileges and can bypass software restrictions; command denylists are not isolation.
+- The framework does not import executable plugin files. The legacy direct kernel interface is trusted-code-only; ownership checks do not sandbox imported JavaScript.
+- Remote HTTP binds only to loopback, requires expiring bearer grants and filters allowed tool names on each request. Use an owner-managed authenticated TLS proxy/private tunnel. This is not OAuth, device enrollment or a relay. Grant revocation does not cancel existing calls. Grants snapshot owner-configured roots at creation and intersect them with current roots on each request. Do not grant write operations unless necessary.
+- Path checks are application-level checks, not protection against concurrent hostile filesystem changes, hardlinks, mount/reparse-point attacks or local processes under the same identity. Use a dedicated account and OS-enforced isolation. Windows ACL and filesystem boundaries require further testing.
+- Audit is redacted JSONL, not tamper-evident or immutable. Keep private and rotate according to your retention needs. Redaction is best effort. Never rely on it to store secrets safely.
+- State directory is private on Unix; Windows inherits local account ACLs. Credential tokens are random and only their SHA-256 hashes are stored. Local owners can inspect, revoke or delete grants. Avoid logging bearer tokens.

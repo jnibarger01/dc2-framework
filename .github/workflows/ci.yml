@@ -1,0 +1,45 @@
+name: Verify framework
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm pack --dry-run
+  portable-cli:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --test test/framework.test.mjs
+      - run: node src/cli.mjs doctor
+      - if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          export DC2_HOME="$RUNNER_TEMP/dc2-state" DC2_INSTALL_PREFIX="$RUNNER_TEMP/dc2-install" DC2_BIN_DIR="$RUNNER_TEMP/dc2-bin"
+          sh installers/install.sh
+          "$DC2_BIN_DIR/dc2" doctor
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:DC2_HOME = "$env:RUNNER_TEMP\dc2-state"
+          $env:DC2_INSTALL_PREFIX = "$env:RUNNER_TEMP\dc2-install"
+          $env:DC2_BIN_DIR = "$env:RUNNER_TEMP\dc2-bin"
+          .\installers\install.ps1
+          & "$env:DC2_BIN_DIR\dc2.cmd" doctor

@@ -24,7 +24,7 @@ export async function serveHttp(port=8765){
    let bytes=0;const chunks=[];for await(const part of req){bytes+=part.length;if(bytes>MAX_BODY){reject(413,'Request too large');return;}chunks.push(part);}const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
    if(Array.isArray(body)||!body||typeof body!=='object')return reject(400,'Expected single JSON-RPC message');
    const current=authenticate((/^Bearer ([-_A-Za-z0-9]{43})$/.exec(req.headers.authorization||'')||[])[1]);if(!current||current.id!==grant.id)return reject(401,'Grant revoked');
-   const runtime=await buildRuntime({...runtimeEnv(),DC2_ENABLE_SHELL:'0',DC2_ALLOWED_ROOTS:grantRoots(current,config().roots).join(path.delimiter)});
+   const runtime=await buildRuntime({...runtimeEnv(),DC2_ENABLE_SHELL:'0',DC2_ENABLE_DRAFTS:'0',DC2_ALLOWED_ROOTS:grantRoots(current,config().roots).join(path.delimiter)});
    // No meta tools that enumerate ungranted tools or expose audit/config. Discovery uses MCP tools/list.
    const allowed=name=>SAFE_REMOTE.has(name)&&current.tools.includes(name);
    runtime.ctx.actor = `remote:${current.id}`;

@@ -1,19 +1,20 @@
-# Verification record — 0.2.0-alpha.1
+# Verification record — 0.2.0-alpha.2
 
-Environment: Linux x86-64, Node.js 22.16.0, npm 10.9.2. No personal workstation or repository was modified.
+Local verification: CachyOS Linux x86-64, Node.js 26.14.0, npm 12.2.2, isolated worktree based on bfdffb9. The original checkout and deployed installations were not changed.
 
 | Check | Result |
 |---|---|
-| `node --test test/framework.test.mjs` | 10 passed, 0 failed |
-| Syntax check of all source and test `.mjs` files | Passed |
-| `sh -n installers/install.sh` | Passed |
-| POSIX installer, dependency cache unavailable | Correctly failed; no launcher or staged release remained |
-| POSIX installer, existing launcher | Correctly refused to overwrite it |
-| Local dashboard | HTTP 200, expected title present |
-| `npm pack --dry-run` | Passed |
-| `npm ci` | Blocked: npm registry DNS unavailable and dependency cache incomplete |
-| `npm test` | 10 passed; 12 test files failed to load because dependencies were unavailable |
-| Windows and macOS installer execution | Not run |
-| Remote MCP interoperability | Integration test provided; blocked by missing MCP SDK |
+| Baseline after Zod 4 upgrade | Five schema discovery regressions reproduced |
+| Draft review regressions | Namespace collision, draft quota and opt-in failures reproduced before fix |
+| Trusted shell regression | Ordinary client inherited owner shell opt-in before fix |
+| Full regression suite (alpha.2) | 159 passed, 0 failed, 0 skipped |
+| npm audit | 0 reported vulnerabilities |
+| npm pack --dry-run | Passed |
+| Linux POSIX installer | Clean isolated install, version, doctor, setup and connect passed |
+| Secret scanning | Gitleaks history scan with one exact synthetic test-fixture fingerprint excluded; no remaining findings |
+| Alpha.1 GitHub Actions | Linux kernel audit failed; portable CLI/installer jobs passed on Linux, macOS and Windows |
+| Alpha.2 GitHub Actions | Pending hosted CI for this change |
+| HTTP MCP | Local authentication, discovery, read and revocation regression passed |
+| OAuth, device pairing, OS-level containment | Not implemented or certified |
 
-The source archive is a development preview. These checks do not establish production security, successful installation with dependencies, cross-platform behavior or remote interoperability. See the release gates and security policy.
+Draft approval installs a disabled extension; enabling remains separate. Trusted shell remains unsandboxed and is not a substitute for OS isolation. Cross-platform production certification, external security review and signed updates remain release gates.

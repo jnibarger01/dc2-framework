@@ -1,13 +1,13 @@
 # Production release gates
 
-Current version: 0.2.0-alpha.1. Do not advertise as production-ready until these gates pass.
+Current version: 0.2.0-alpha.2. Do not advertise as production-ready until these gates pass.
 
 | Gate | State |
 |---|---|
 | CLI lifecycle, declarative extension and credential unit tests | Executed on Linux |
-| Full inherited MCP/kernel regression suite | Pending dependency availability |
-| HTTP MCP client interoperability, revocation, body/concurrency limits | Tests supplied; execution pending |
-| Linux/macOS/Windows clean installer testing | CI supplied; not certified |
+| Full inherited MCP/kernel regression suite | Passed locally; alpha.2 CI pending |
+| HTTP MCP client interoperability, revocation, body/concurrency limits | Authenticated discovery, reads and revocation passed locally; broader interoperability and limits testing pending |
+| Linux/macOS/Windows clean installer testing | Alpha.1 portable CLI/installer CI passed on all three OSes; alpha.2 CI pending, clean-machine certification pending |
 | Native Windows process management, robust supervisor, process identity and containment | Not implemented |
 | OS-level filesystem/command/plugin isolation | Not implemented |
 | OAuth 2.1 discovery, PKCE, owner device enrollment, managed relay | Not implemented |

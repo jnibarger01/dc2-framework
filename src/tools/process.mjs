@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { coded } from './util.mjs';
+import { config as frameworkConfig } from '../framework/state.mjs';
 
 const SECRET_ENV = /token|secret|passw|key|cookie|credential|auth/i;
 
@@ -56,7 +57,7 @@ export const runCommandTool = {
   }),
   handler: async ({ command, cwd, timeout_ms }, ctx) => {
     const { config, policy } = ctx;
-    if (!config.enableShell) throw coded('SHELL_DISABLED', 'shell execution is disabled (set DC2_ENABLE_SHELL=1)');
+    if (!config.enableShell || (ctx.framework && !frameworkConfig().shell)) throw coded('SHELL_DISABLED', 'shell execution is disabled (set DC2_ENABLE_SHELL=1)');
     assertNotBlocked(command, config.blockedCommands);
     if (config.allowedRoots.length === 0) throw coded('NO_ROOTS', 'no allowed roots configured');
 

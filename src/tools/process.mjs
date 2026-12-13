@@ -5,6 +5,7 @@
 // The real limits are: explicit opt-in, path-checked cwd, timeout with process-group kill,
 // output cap, secret-like environment variables removed, and an audit record for every run.
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -62,6 +63,11 @@ export const runCommandTool = {
     if (config.allowedRoots.length === 0) throw coded('NO_ROOTS', 'no allowed roots configured');
 
     const workdir = policy.check(cwd ?? defaultCwd(policy, config));
+    // policy.check accepts not-yet-existing paths (for writes). spawn() with a missing cwd fails as
+    // "spawn /bin/sh ENOENT", which reads as a broken shell, so name the real cause up front.
+    let isDir = false;
+    try { isDir = fs.statSync(workdir).isDirectory(); } catch { /* reported below */ }
+    if (!isDir) throw coded('CWD_NOT_FOUND', `working directory does not exist or is not a directory: ${workdir}`);
     // DC2_COMMAND_TIMEOUT_MS is a ceiling: a per-call timeout can shorten it, never extend it.
     const timeout = Math.min(timeout_ms ?? config.commandTimeoutMs, config.commandTimeoutMs);
 

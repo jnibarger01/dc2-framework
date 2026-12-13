@@ -39,6 +39,9 @@ export function cancelJob(id){
  const r=getJob(id);if(!['queued','running'].includes(r.status))return r;
  fs.writeFileSync(path.join(jobDir(id),'cancel'),'cancel',{mode:0o600,flag:'a'});return {id,status:'cancelling'};
 }
+// 'interrupted' is terminal: getJob() only reports it when the supervisor is gone (identity
+// mismatch) or never started within 10s, so the record can never progress on its own.
+const TERMINAL=['completed','failed','cancelled','timed-out','interrupted'];
 export function pruneJobs(){
- const jobs=listJobs();let removed=0;for(const j of jobs)if(['completed','failed','cancelled','timed-out'].includes(j.status)){fs.rmSync(jobDir(j.id),{recursive:true,force:false});removed++;}return {removed};
+ const jobs=listJobs();let removed=0;for(const j of jobs)if(TERMINAL.includes(j.status)){fs.rmSync(jobDir(j.id),{recursive:true,force:false});removed++;}return {removed};
 }

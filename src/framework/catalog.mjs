@@ -18,8 +18,10 @@ export async function catalogManage(action,name,{catalog,signature,key,url}){
  if(!/^[A-Za-z0-9+/]{86}==$/.test(encoded)||!verify(null,data,pub,Buffer.from(encoded,'base64')))throw Error('Catalog signature invalid');
  const c=JSON.parse(data.toString('utf8'));
  if(c.apiVersion!==1||!Number.isFinite(Date.parse(c.expires))||Date.parse(c.expires)<=Date.now()||!Array.isArray(c.extensions)||c.extensions.length>128)throw Error('Catalog invalid or expired');
- const names=new Set();for(const e of c.extensions){validateManifest(e.manifest,e.skill??null);if(names.has(e.manifest.name))throw Error('Duplicate catalog name');names.add(e.manifest.name);}
- if(action==='list'||action==='verify')return c.extensions.map(e=>({name:e.manifest.name,type:e.manifest.type,version:e.manifest.version,description:e.manifest.description}));
+ // Structure is checked for every entry; host compatibility only for the entry being installed
+ // (installEntry runs the full check), so one foreign-platform entry cannot poison the catalog.
+ const names=new Set();for(const e of c.extensions){validateManifest(e.manifest,e.skill??null,{checkPlatform:false});if(names.has(e.manifest.name))throw Error('Duplicate catalog name');names.add(e.manifest.name);}
+ if(action==='list'||action==='verify')return c.extensions.map(e=>({name:e.manifest.name,type:e.manifest.type,version:e.manifest.version,description:e.manifest.description,compatible:e.manifest.platforms.includes(process.platform)}));
  if(action==='install'){const e=c.extensions.find(x=>x.manifest.name===name);if(!e)throw Error('Extension not in catalog');return {installed:installEntry(e.manifest,e.skill??null),enabled:false};}
  throw Error('Unknown registry action');
 }

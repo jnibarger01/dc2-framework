@@ -20,6 +20,22 @@ function normalizeOutput(out) {
   return { content: [{ type: 'text', text: JSON.stringify(out ?? null, null, 2) }] };
 }
 
+/**
+ * Roots a running client may still use: those it started with that are still configured and still
+ * resolve to the same directory. A running client can only lose roots, never acquire new ones.
+ *
+ * Policy roots are canonicalised with realpathSync.native, but configured roots are stored as the
+ * owner (or setup's JS realpath) wrote them. Those differ on Windows (8.3 short names such as
+ * RUNNER~1, drive-letter and component case) and on case-insensitive macOS volumes, so a plain
+ * string comparison revokes every root. Compare canonical forms instead. A configured root that no
+ * longer resolves, or now resolves elsewhere (swapped for a link), matches nothing and is dropped.
+ */
+export function liveRoots(policyRoots, configuredRoots, realpath = fs.realpathSync.native) {
+  const canonical = (p) => { try { return realpath(p); } catch { return null; } };
+  const configured = new Set(configuredRoots.map(canonical).filter((r) => r !== null));
+  return policyRoots.filter((r) => configured.has(r) && canonical(r) === r);
+}
+
 export async function invoke({ registry, audit, ctx }, name, rawArgs) {
   const tool = registry.get(name);
   if (!tool) return errorResult('UNKNOWN_TOOL', `no tool named "${name}"`);
@@ -44,7 +60,7 @@ export async function invoke({ registry, audit, ctx }, name, rawArgs) {
     if(ctx.framework){
       const current=frameworkConfig();
       // A running client can only lose roots, never acquire newly granted ones.
-      const allowed=ctx.policy.roots.filter(r=>current.roots.includes(r)&&(()=>{try{return fs.realpathSync.native(r)===r;}catch{return false;}})());
+      const allowed=liveRoots(ctx.policy.roots,current.roots);
       callCtx={...ctx,config:{...ctx.config,allowedRoots:allowed},policy:new Policy(allowed,{base:ctx.policy.base,protect:ctx.config.protectedPaths})};
     }
     out = await tool.handler(parsed.data, callCtx);

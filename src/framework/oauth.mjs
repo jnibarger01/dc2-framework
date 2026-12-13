@@ -15,6 +15,23 @@ const idOK=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/.test(id);
 function records(type){const d=dir(type);return fs.readdirSync(d).filter(n=>n.endsWith('.json')).map(n=>({file:path.join(d,n),value:readJSON(path.join(d,n))}));}
 function fresh(e){return Date.parse(e.expires)>Date.now();}
 function bounded(type,limit){for(const {file,value} of records(type))if(value.expires&&!fresh(value))fs.unlinkSync(file);if(records(type).length>=limit)throw Error('OAuth storage capacity reached');}
+// Dynamic registration is unauthenticated, so client records need a lifecycle or 128 calls lock the
+// endpoint for good. Unpaired registrations live one hour; a client that completes owner pairing is
+// kept 30 days from its last successful pairing. At capacity the oldest unpaired registration is
+// evicted, so a registration flood cannot displace paired clients or block new ones indefinitely.
+const CLIENT_LIMIT=128,UNPAIRED_TTL=3600000,PAIRED_TTL=30*86400000;
+// Records written by 0.3.0-alpha.1 carry no expiry or paired flag: they age out 30 days after issue
+// and are evictable at capacity (a client that loses its record re-registers).
+const clientExpiry=v=>v.expires?Date.parse(v.expires):(Number(v.client_id_issued_at)||0)*1000+PAIRED_TTL;
+const clientFresh=v=>clientExpiry(v)>Date.now();
+const publicClient=({expires,paired,...c})=>c;
+function admitClient(){
+ let live=[];for(const r of records('clients'))if(clientFresh(r.value))live.push(r);else fs.unlinkSync(r.file);
+ if(live.length<CLIENT_LIMIT)return;
+ const unpaired=live.filter(r=>!r.value.paired).sort((a,b)=>clientExpiry(a.value)-clientExpiry(b.value));
+ if(!unpaired.length)throw Error('OAuth storage capacity reached');
+ fs.unlinkSync(unpaired[0].file);
+}
 function pairPath(id){if(!idOK(id))throw Error('Invalid pair ID');return path.join(dir('pairs'),id+'.json');}
 export function pairManage(action,id,tools=[]){
  if(action==='list')return records('pairs').filter(x=>fresh(x.value)).map(({value})=>({id:value.id,client:value.client,redirectUri:value.redirectUri,status:value.status,expires:value.expires,resource:value.resource}));
@@ -32,12 +49,17 @@ export function oauthApp(issuer,redirects){
  const allowed=new Set(redirects.map(s=>{const u=new URL(s);if(u.hash||u.username||u.password||!(u.protocol==='https:'||(u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname))))throw Error('Invalid redirect allowlist');return s;}));
  if(!allowed.size)throw Error('OAuth requires an explicit redirect allowlist');
  const clientsStore={
-  getClient(id){if(!idOK(id))return undefined;const e=readJSON(path.join(dir('clients'),id+'.json'),null);return e?.redirect_uris.every(u=>allowed.has(u))?e:undefined;},
+  getClient(id){if(!idOK(id))return undefined;const e=readJSON(path.join(dir('clients'),id+'.json'),null);return e&&clientFresh(e)&&e.redirect_uris.every(u=>allowed.has(u))?publicClient(e):undefined;},
   registerClient(c){
    if(c.token_endpoint_auth_method!=='none'||!c.redirect_uris.length||c.redirect_uris.some(x=>!allowed.has(x))||c.grant_types?.some(g=>g!=='authorization_code')||c.response_types?.some(x=>x!=='code'))throw new InvalidClientMetadataError('Only allowlisted public PKCE authorization-code clients are supported');
-   bounded('clients',128);
+   admitClient();
    const client={client_id:randomUUID(),client_id_issued_at:Math.floor(Date.now()/1000),client_name:String(c.client_name??'Unnamed client').slice(0,120),redirect_uris:c.redirect_uris,token_endpoint_auth_method:'none',grant_types:['authorization_code'],response_types:['code']};
-   writeJSON(path.join(dir('clients'),client.client_id+'.json'),client);return client;
+   writeJSON(path.join(dir('clients'),client.client_id+'.json'),{...client,paired:false,expires:new Date(Date.now()+UNPAIRED_TTL).toISOString()});return client;
+  },
+  markPaired(id){
+   if(!idOK(id))return;
+   const file=path.join(dir('clients'),id+'.json'),e=readJSON(file,null);
+   if(e&&clientFresh(e))writeJSON(file,{...e,paired:true,expires:new Date(Date.now()+PAIRED_TTL).toISOString()});
   }
  };
  function codeRecord(client,code){
@@ -79,9 +101,9 @@ export function oauthApp(issuer,redirects){
   try{
    const file=pairPath(req.body?.id),e=readJSON(file,null);
    if(!e||e.status!=='approved'||!fresh(e)||e.resource!==resource.href||!clientsStore.getClient(e.clientId)||!allowed.has(e.redirectUri))return res.status(403).send('Owner approval required or request expired');
-   bounded('codes',64);fs.unlinkSync(file);const code=rand();writeJSON(path.join(dir('codes'),digest(code)+'.json'),{...e,expires:new Date(Date.now()+300000).toISOString()});
+   bounded('codes',64);fs.unlinkSync(file);clientsStore.markPaired(e.clientId);const code=rand();writeJSON(path.join(dir('codes'),digest(code)+'.json'),{...e,expires:new Date(Date.now()+300000).toISOString()});
    const cb=new URL(e.redirectUri);cb.searchParams.set('code',code);if(e.oauthState!==undefined)cb.searchParams.set('state',e.oauthState);return res.redirect(302,cb.href);
   }catch{return res.status(403).send('Invalid pair request');}
  });
- app.use((req,res)=>res.sendStatus(404));return {app,resource:resource.href};
+ app.use((req,res)=>res.sendStatus(404));return {app,resource:resource.href,clientsStore};
 }

@@ -11,11 +11,12 @@ const MAX_EXTENSIONS = 128;
 const MAX_FILE = 65536;
 
 // This is a data-only execution format, not a JavaScript sandbox. No code is imported.
-export function validateManifest(m, skill = null) {
+export function validateManifest(m, skill = null, { checkPlatform = true } = {}) {
   if (!m || typeof m !== 'object' || Array.isArray(m) || Buffer.byteLength(JSON.stringify(m)) > MAX_FILE) throw Error('Invalid manifest');
   assertName(m.name);
   if (m.apiVersion !== 1 || !TYPES.includes(m.type) || typeof m.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(m.version) || typeof m.description !== 'string' || m.description.trim().length < 10 || m.description.length > 1000) throw Error('Invalid extension manifest');
-  if (!Array.isArray(m.platforms) || !m.platforms.includes(process.platform) || !m.platforms.every(p => ['linux','win32','darwin'].includes(p))) throw Error('Extension does not support this platform');
+  if (!Array.isArray(m.platforms) || !m.platforms.length || !m.platforms.every(p => ['linux','win32','darwin'].includes(p))) throw Error('Invalid extension platforms');
+  if (checkPlatform && !m.platforms.includes(process.platform)) throw Error('Extension does not support this platform');
   const p = m.permissions;
   if (!p || !['none','read','write'].includes(p.filesystem) || p.shell !== false || p.network !== false || p.desktop !== false) throw Error('Declarative extensions cannot use shell, network or desktop');
   if (skill !== null && (typeof skill !== 'string' || Buffer.byteLength(skill) > MAX_FILE)) throw Error('Invalid skill content');

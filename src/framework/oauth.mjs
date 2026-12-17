@@ -19,7 +19,7 @@ function bounded(type,limit){for(const {file,value} of records(type))if(value.ex
 // endpoint for good. Unpaired registrations live one hour; a client that completes owner pairing is
 // kept 30 days from its last successful pairing. At capacity the oldest unpaired registration is
 // evicted, so a registration flood cannot displace paired clients or block new ones indefinitely.
-const CLIENT_LIMIT=128,UNPAIRED_TTL=3600000,PAIRED_TTL=30*86400000;
+const CLIENT_LIMIT=128,UNPAIRED_TTL=3600000,PAIRED_TTL=30*86400000,PAIR_TTL=600000;
 // Records written by 0.3.0-alpha.1 carry no expiry or paired flag: they age out 30 days after issue
 // and are evictable at capacity (a client that loses its record re-registers).
 const clientExpiry=v=>v.expires?Date.parse(v.expires):(Number(v.client_id_issued_at)||0)*1000+PAIRED_TTL;
@@ -73,7 +73,13 @@ export function oauthApp(issuer,redirects){
   async authorize(client,p,res){
    if(!allowed.has(p.redirectUri)||!/^[-_A-Za-z0-9]{43}$/.test(p.codeChallenge)||String(p.state??'').length>1024||p.resource?.href!==resource.href)throw new InvalidRequestError('Invalid redirect, resource or PKCE challenge');
    if(p.scopes?.length)throw new InvalidScopeError('Permissions are granted by the owner, not requested scopes');
-   bounded('pairs',64);const id=randomUUID(),e={id,status:'pending',client:client.client_name,clientId:client.client_id,redirectUri:p.redirectUri,challenge:p.codeChallenge,oauthState:p.state,resource:resource.href,expires:new Date(Date.now()+600000).toISOString()};
+   // A pair request must never outlive the client registration: /pair/finish re-checks the client,
+   // so a pair created near the registration deadline would let the owner approve into a dead end
+   // (fresh pair, expired client, spurious 403). If the registration cannot cover the full approval
+   // window, fail here and let the client re-register instead of extending the registration's life.
+   const record=idOK(client.client_id)?readJSON(path.join(dir('clients'),client.client_id+'.json'),null):null,clientExpires=record?clientExpiry(record):0;
+   if(clientExpires-Date.now()<PAIR_TTL)throw new InvalidRequestError('Client registration expires before owner approval can complete; re-register and retry authorization');
+   bounded('pairs',64);const id=randomUUID(),e={id,status:'pending',client:client.client_name,clientId:client.client_id,redirectUri:p.redirectUri,challenge:p.codeChallenge,oauthState:p.state,resource:resource.href,expires:new Date(Math.min(Date.now()+PAIR_TTL,clientExpires)).toISOString()};
    writeJSON(pairPath(id),e);
    res.set({'Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});
    res.type('html').send('<!doctype html><meta charset="utf-8"><title>DC2 owner approval</title><h1>Connect an MCP client</h1><p>Client: '+escape(e.client)+'</p><p>Redirect: '+escape(e.redirectUri)+'</p><p>Pair request: <code>'+id+'</code></p><p>On the computer, inspect this request with dc2 pair show ID and approve it with explicit tool grants. Then continue here.</p><form method="POST" action="/pair/finish"><input type="hidden" name="id" value="'+id+'"><button>Continue after owner approval</button></form>');

@@ -71,8 +71,10 @@ export class ToolRegistry {
   /** Shape expected by MCP tools/list. */
   toMcpTools() {
     return this.list().map((t) => {
-      const inputSchema = z.toJSONSchema(t.schema, { target: 'draft-7', io: 'input' });
-      delete inputSchema.$schema;
+      // A declarative v2 plugin supplies its own JSON Schema (validated at install time); core and
+      // v1 tools derive theirs from zod, as before.
+      const inputSchema = t.inputSchema ?? z.toJSONSchema(t.schema, { target: 'draft-7', io: 'input' });
+      if (!t.inputSchema) delete inputSchema.$schema;
       return {
         name: t.name,
         description: t.description.trim(),

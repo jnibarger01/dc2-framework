@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Declarative extension SDK v2 (`apiVersion: 2`): JSON Schema `inputs` and `outputs` with install-time checks, typed `{{input.*}}`, `{{step.N.result}}` interpolation, and `return` templates. SDK v1 manifests are unchanged.
+- `dc2 plugin|tool|workflow test` runs manifest-defined fixtures in temporary workspaces, with `--case`, `--json`, and exit codes 0/1/2.
+- Installed manifests declare `runtime: "declarative"` (the default); executable plugin code is refused by the install path.
+- Example: `examples/plugins/file-brief`. Design and migration: `docs/extensions.md`.
+
 ## 0.3.0-alpha.1
 - Linux sandbox, isolated workers and durable jobs.
 - OAuth/PKCE and owner-approved pairing.

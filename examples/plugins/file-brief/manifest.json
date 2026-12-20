@@ -1,0 +1,133 @@
+{
+  "name": "file-brief",
+  "type": "plugin",
+  "version": "1.0.0",
+  "apiVersion": 2,
+  "description": "Read a file inside an allowed root and return its text with typed options",
+  "platforms": [
+    "linux",
+    "darwin",
+    "win32"
+  ],
+  "permissions": {
+    "filesystem": "read",
+    "shell": false,
+    "network": false,
+    "desktop": false
+  },
+  "inputs": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Absolute path inside an allowed root"
+      },
+      "lines": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 5
+      },
+      "label": {
+        "type": "string",
+        "default": "brief"
+      }
+    },
+    "required": [
+      "path"
+    ],
+    "additionalProperties": false
+  },
+  "outputs": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "type": "string"
+      },
+      "lines": {
+        "type": "integer"
+      },
+      "body": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "label",
+      "lines",
+      "body"
+    ]
+  },
+  "steps": [
+    {
+      "kind": "call",
+      "tool": "read_file",
+      "args": {
+        "path": "{{input.path}}"
+      }
+    }
+  ],
+  "return": {
+    "label": "{{input.label}}",
+    "lines": "{{input.lines}}",
+    "body": "{{step.0.result}}"
+  },
+  "tests": [
+    {
+      "name": "reads-with-defaults",
+      "inputs": {
+        "path": "{{fixture.workspace}}/notes.txt"
+      },
+      "workspace": {
+        "files": {
+          "notes.txt": "alpha\nbeta"
+        }
+      },
+      "expect": {
+        "success": true
+      }
+    },
+    {
+      "name": "maps-body-from-step",
+      "inputs": {
+        "path": "{{fixture.workspace}}/notes.txt",
+        "label": "mocked"
+      },
+      "mocks": {
+        "0": {
+          "result": "alpha\nbeta"
+        }
+      },
+      "expect": {
+        "success": true,
+        "output": {
+          "label": "mocked",
+          "lines": 5,
+          "body": "alpha\nbeta"
+        }
+      }
+    },
+    {
+      "name": "rejects-lines-over-limit",
+      "inputs": {
+        "path": "{{fixture.workspace}}/notes.txt",
+        "lines": 51
+      },
+      "expect": {
+        "success": false,
+        "error": "INVALID_ARGS",
+        "message": "inputs.lines"
+      }
+    },
+    {
+      "name": "denies-outside-root",
+      "inputs": {
+        "path": "/etc/hosts"
+      },
+      "expect": {
+        "success": false,
+        "error": "PATH_DENIED"
+      }
+    }
+  ]
+}

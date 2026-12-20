@@ -301,23 +301,21 @@ function installed(t, manifest) {
   return { dir, workspace, env, src, run: (...args) => cliRun(dir, env, ...args) };
 }
 
-async function liveRuntime(env) {
+// The per-call guard reads installed state at call time, so DC2_HOME must stay set for the whole test.
+async function liveRuntime(env, t) {
   const prev = process.env.DC2_HOME;
   process.env.DC2_HOME = env.DC2_HOME;
-  try {
-    const { buildRuntime } = await import('../src/index.mjs');
-    const { runtimeEnv } = await import('../src/framework/state.mjs');
-    return await buildRuntime(runtimeEnv());
-  } finally {
-    if (prev === undefined) delete process.env.DC2_HOME; else process.env.DC2_HOME = prev;
-  }
+  t.after(() => { if (prev === undefined) delete process.env.DC2_HOME; else process.env.DC2_HOME = prev; });
+  const { buildRuntime } = await import('../src/index.mjs');
+  const { runtimeEnv } = await import('../src/framework/state.mjs');
+  return buildRuntime(runtimeEnv());
 }
 
 test('live: an installed v2 plugin exposes its JSON Schema, validates inputs and returns typed output', async (t) => {
   const ws = installed(t, liveReader);
   assert.equal(ws.run('plugin', 'install', ws.src).status, 0);
   assert.equal(ws.run('plugin', 'enable', 'reader').status, 0);
-  const rt = await liveRuntime(ws.env);
+  const rt = await liveRuntime(ws.env, t);
   const tool = rt.registry.toMcpTools().find((x) => x.name === 'reader__run');
   assert.equal(tool.inputSchema.properties.limit.minimum, 1);
   assert.deepEqual(tool.inputSchema.required, ['path']);
@@ -337,7 +335,7 @@ test('live: declarative steps cannot escape the granted roots even with an inter
   const ws = installed(t, liveReader);
   ws.run('plugin', 'install', ws.src);
   ws.run('plugin', 'enable', 'reader');
-  const rt = await liveRuntime(ws.env);
+  const rt = await liveRuntime(ws.env, t);
   const denied = await invoke(rt, 'reader__run', { path: '/etc/hosts' });
   assert.equal(denied.isError, true);
   assert.match(denied.content[0].text, /^\[PATH_DENIED\]/);
@@ -348,7 +346,7 @@ test('live: an output that violates the declared outputs is an error, not a succ
   const ws = installed(t, m);
   ws.run('plugin', 'install', ws.src);
   ws.run('plugin', 'enable', 'liar');
-  const rt = await liveRuntime(ws.env);
+  const rt = await liveRuntime(ws.env, t);
   const r = await invoke(rt, 'liar__run', {});
   assert.equal(r.isError, true);
   assert.match(r.content[0].text, /^\[OUTPUT_INVALID\]/);
@@ -429,7 +427,7 @@ test('live: a v2 plugin cannot be steered into a different tool by input values'
   const ws = installed(t, liveReader);
   ws.run('plugin', 'install', ws.src);
   ws.run('plugin', 'enable', 'reader');
-  const rt = await liveRuntime(ws.env);
+  const rt = await liveRuntime(ws.env, t);
   // The tool name is fixed in the manifest; a hostile path value is only ever a path argument.
   const r = await invoke(rt, 'reader__run', { path: 'write_file' });
   assert.equal(r.isError, true);
